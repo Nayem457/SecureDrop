@@ -28,6 +28,7 @@ Requirements
 * Python 3.9+
 * PyCryptodome
 * cryptography
+* psutil
 
 Installation
 
