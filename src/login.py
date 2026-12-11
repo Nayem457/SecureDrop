@@ -1,9 +1,15 @@
 import json
 import hmac  #allows comparison of hashes
+import ssl
 from getpass import getpass #to hide password input
 from Crypto.Protocol.KDF import scrypt
 from src.session import create_session, close_session
 from src.contacts import add_contact
+
+from src.authentication import (
+    create_server_context,
+    create_client_context
+)
 
 def login_user():
     email = input("Enter your email: ").strip().lower()
@@ -45,6 +51,21 @@ def login_user():
 
                 #create a session for the authenticated user
                 session = create_session(email, contact_key)
+
+                try:
+                    session.server_context = create_server_context(
+                        email, password
+                    )
+
+                    session.client_context = create_client_context(
+                        email, password
+                    )
+
+                except (OSError, ssl.SSLError, ValueError) as error:
+                    close_session(session)
+                    print(f"TSL initialization failed: {error}")
+                    return False
+                
 
                 print("Login successful!")
                 return session  

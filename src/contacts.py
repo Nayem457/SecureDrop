@@ -1,4 +1,5 @@
 # add contact 
+
 from src.storage import (
     load_encrypted_contacts,
     save_encrypted_contacts,
@@ -48,4 +49,18 @@ def add_contact(session):
     
     except Exception as error:
         print("Unable to add contact:", error)
+
+# check if a peer is in the user's contact list
+def is_contact(session, peer_email):
+    if not session.authenticated:
+        return False
+    
+    peer_email = peer_email.strip().lower()
+
+    contacts = load_encrypted_contacts( # load the current user's encrypted contacts
+        session.email,
+        session.contact_key
+    )
+
+    return peer_email in contacts
     
