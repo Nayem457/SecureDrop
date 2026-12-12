@@ -63,4 +63,17 @@ def is_contact(session, peer_email):
     )
 
     return peer_email in contacts
+
+# retrieve a saved contact by email
+def get_contact(session, peer_email):
+    if not session.authenticated:
+        return None
     
+    peer_email = peer_email.strip().lower()
+
+    contacts = load_encrypted_contacts( # load the current user's encrypted contacts
+        session.email,
+        session.contact_key
+    )
+
+    return contacts.get(peer_email) #returns the saved contact's name and email

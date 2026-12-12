@@ -3,23 +3,28 @@
 import socket
 import time
 import psutil
+import threading
 
 DISCOVERY_PORT = 5051 #
 DISCOVERY_MESSAGE = b"SECUREDROP_DISCOVERY" # message to broadcast for discovery
 
 #listen for discovery messages from other clients on the network
-def listen_for_discovery():
+def listen_for_discovery(stop_event):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as server: #this is a UDP socket
         server.bind(("0.0.0.0", DISCOVERY_PORT)) # set the socket to listen on all interfaces and the discovery port
+        server.settimeout(1) #set a timeout for the socket to allow checking for stop_event
 
-        print(f"Listening for discovery messages on port {DISCOVERY_PORT}...")
+        while not stop_event.is_set():
+            try:
+                message, address = server.recvfrom(4096) #receive message from any address
 
-        while True:
-            message, address = server.recvfrom(4096) #receive message from any address
-
-            if message == DISCOVERY_MESSAGE:
-                print(f"SecureDrop client discovered {address[0]}")
-                server.sendto(b"SECUREDROP_ONLINE", address)
+                if message == DISCOVERY_MESSAGE:
+                    server.sendto(
+                        b"SECUREDROP_ONLINE", 
+                        address)
+                    
+            except socket.timeout:
+                continue
 
 
 # sends a discovery message to the local network and waits for responses from other clients
@@ -40,12 +45,17 @@ def discover_peers(timeout=3):
                     (broadcast_address, DISCOVERY_PORT)
                 )
             except OSError as error:
-                print(f"Briadcast failed on {broadcast}: {error}")
+                print(f"Broadcast failed on {broadcast_address}: {error}")
 
         deadline = time.monotonic() + timeout #set a deadline for waiting for responses
 
-        while time.monotonic() < deadline:
-            client.settimeout(deadline - time.monotonic()) #set timeout for receiving responses
+        while True:
+            remaining = deadline - time.monotonic()
+
+            if remaining <= 0:
+                break
+
+            client.settimeout(remaining) #set the timeout for receiving responses
 
             try: 
                 message, address = client.recvfrom(1024) #receive message from any address
@@ -79,3 +89,20 @@ def get_local_ip_addresses():
                 addresses.add(connection.address) #stores addresses without duplicates
     
     return addresses
+#broadcasts a discovery message to the local network and listens for responses from other clients
+def start_discovery_listener():
+    stop_event = threading.Event()
+
+    discovery_thread = threading.Thread(
+        target=listen_for_discovery,
+        args=(stop_event,),
+        daemon=True
+    )
+
+    discovery_thread.start()
+
+    return stop_event, discovery_thread
+
+def stop_discovery_listener(stop_event, discovery_thread):
+    stop_event.set()
+    discovery_thread.join()

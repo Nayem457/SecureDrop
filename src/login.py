@@ -11,6 +11,16 @@ from src.authentication import (
     create_client_context
 )
 
+from src.network import (
+    start_background_server,
+    stop_background_server
+)
+
+from src.discovery import (
+    start_discovery_listener,
+    stop_discovery_listener
+)
+
 def login_user():
     email = input("Enter your email: ").strip().lower()
     password = getpass("Enter your password: ")  #use getpass later
@@ -63,7 +73,7 @@ def login_user():
 
                 except (OSError, ssl.SSLError, ValueError) as error:
                     close_session(session)
-                    print(f"TSL initialization failed: {error}")
+                    print(f"TLS initialization failed: {error}")
                     return False
                 
 
@@ -81,19 +91,34 @@ def start_shell(session):
     print("\nWelcome to SecureDrop!")
     print("Type 'help' to see available commands.\n")
 
+    server_stop = None # event to signal the server thread to stop
+    server_thread = None
+
+    discovery_stop = None
+    discovery_thread = None
+
     try: #handle user input in a loop until they logout or exit
+
+        server_stop, server_thread = start_background_server(session)
+
+        discovery_stop, discovery_thread = start_discovery_listener()
         while session.authenticated:
             command = input(("secure_drop> ")).strip().lower()
 
             if command == "help":
                 print("Available commands:")
                 print("  add     - Add or update a contact")
+                print("  list    - Show online contacts")
                 print("  whoami  - Show logged-in user")
                 print("  help    - Show available commands")
                 print("  exit    - Exit SecureDrop")
+
             
             elif command == "add":
                 add_contact(session)
+            
+            elif command == "list":
+                print("Checking for online contacts...")
                 
             elif command == "whoami":
                 print("Logged in as:", session.email)
@@ -109,7 +134,17 @@ def start_shell(session):
     except (KeyboardInterrupt, EOFError): #handle Ctrl+C or Ctrl+D 
         print("\nLogging out.....")
 
-    finally:
+    finally: #cleanup resources and stop background threads
+        if discovery_thread is not None:
+            stop_discovery_listener(
+                discovery_stop, 
+                discovery_thread
+            )
+        if server_thread is not None:
+            stop_background_server(
+                server_stop, 
+                server_thread
+            )
         close_session(session)
         print("Logged out successfully!")
 

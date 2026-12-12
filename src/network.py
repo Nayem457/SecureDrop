@@ -182,9 +182,10 @@ def handle_secure_connection(connection, session, context):
 
         secure_connection.sendall(b"AUTHORIZED\n")
 
-        message = secure_connection.recv(4096)
+        with secure_connection.makefile("rb") as reader: # creates a file like object for reading from the secure connection
+            message = reader.readline(64)
 
-        if message == b"LIST_REQUEST": #Requests online status
+        if message == b"LIST_REQUEST\n": #Requests online status
             secure_connection.sendall(b"ONLINE\n")
 
 # this function starts a background server in a separate thread, allowing it to run concurrently with the main program
