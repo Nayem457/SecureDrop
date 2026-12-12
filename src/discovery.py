@@ -9,10 +9,17 @@ DISCOVERY_PORT = 5051 #
 DISCOVERY_MESSAGE = b"SECUREDROP_DISCOVERY" # message to broadcast for discovery
 
 #listen for discovery messages from other clients on the network
-def listen_for_discovery(stop_event):
+def listen_for_discovery(stop_event, ready_event):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as server: #this is a UDP socket
-        server.bind(("0.0.0.0", DISCOVERY_PORT)) # set the socket to listen on all interfaces and the discovery port
-        server.settimeout(1) #set a timeout for the socket to allow checking for stop_event
+        try: 
+            server.bind(("0.0.0.0", DISCOVERY_PORT)) # set the socket to listen on all interfaces and the discovery port
+            server.settimeout(1) #set a timeout for the socket to allow checking for stop_event
+            ready_event.set() #set the ready_event to indicate that the listener is ready
+        except OSError as error:
+            print(f"\nUnable to start UDP listener: {error}")
+            stop_event.set() #set the stop_event to stop the discovery listener
+            ready_event.set()
+            return
 
         while not stop_event.is_set():
             try:
@@ -92,14 +99,20 @@ def get_local_ip_addresses():
 #broadcasts a discovery message to the local network and listens for responses from other clients
 def start_discovery_listener():
     stop_event = threading.Event()
+    ready_event = threading.Event()
 
     discovery_thread = threading.Thread(
         target=listen_for_discovery,
-        args=(stop_event,),
+        args=(stop_event, ready_event),
         daemon=True
     )
 
     discovery_thread.start()
+
+    if not ready_event.wait(timeout=5) or stop_event.is_set():
+        stop_event.set()
+        discovery_thread.join(timeout=5)
+        raise RuntimeError("UDP listener failed to start.")
 
     return stop_event, discovery_thread
 

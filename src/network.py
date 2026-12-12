@@ -129,7 +129,7 @@ def connect_to_secure_peer(host, session):
 
 
 # this fuction runs a background server that listens for incoming connections and handles them securely using TLS encryption and mutual authentication
-def run_background_server(session, stop_event):
+def run_background_server(session, stop_event, ready_event):
     context = session.server_context
 
     if not session.authenticated or context is None:
@@ -142,9 +142,16 @@ def run_background_server(session, stop_event):
             1
         )
 
-        server.bind((LAN_HOST, PORT))
-        server.listen(5)
-        server.settimeout(1)
+        try:
+            server.bind((HOST, PORT)) #bind the server to the specified host and port
+            server.listen(5) #listen for incoming connections with a backlog of 5
+            server.settimeout(1) 
+            ready_event.set() # set the ready_event to signal that the server is ready to accept connections
+        except OSError as error:
+            print(f"\nUnable to start TCP server: {error}")
+            stop_event.set() # set the stop_event to stop the server
+            ready_event.set() # set the ready_event to signal that the server is not ready
+            return
 
         while not stop_event.is_set(): # run the server until the stop_event is set
             try:
@@ -190,15 +197,25 @@ def handle_secure_connection(connection, session, context):
 
 # this function starts a background server in a separate thread, allowing it to run concurrently with the main program
 def start_background_server(session):
+    if not session.authenticated or session.server_context is None:
+        raise RuntimeError("Invalid server session.")
+    
     stop_event = threading.Event()
+    ready_event = threading.Event()
+
 
     server_thread = threading.Thread( # creates a new thread to run the background server
         target=run_background_server,
-        args=(session, stop_event),
+        args=(session, stop_event, ready_event),
         daemon=True
     )
 
     server_thread.start()
+
+    if not ready_event.wait(timeout=5) or stop_event.is_set(): # waits for the server to be ready or for a stop event to be set
+        stop_event.set()
+        server_thread.join()
+        raise RuntimeError("TCP server failed to start.")
 
     return stop_event, server_thread
 
