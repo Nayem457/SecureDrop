@@ -30,7 +30,7 @@ def collect_online_contacts(verified_contacts):
 
     return online_contacts
 # function to verify if a contact is online and authorized
-def verify_online_contact(session):
+def verify_online_contact(session, host="127.0.0.1"):
     if not session.authenticated:
         return None
 
@@ -39,11 +39,11 @@ def verify_online_contact(session):
 
     try:
         with socket.create_connection(
-            ("127.0.0.1", 5050), timeout=5
+            (host, 5050), timeout=5
         ) as client:
 
             with session.client_context.wrap_socket(
-                client, server_hostname="localhost"
+                client, server_hostname=host
             ) as connection:
 
                 peer_email = get_peer_email(connection)
@@ -68,7 +68,7 @@ def verify_online_contact(session):
 
 # function to list online contacts by processing verified contacts and displaying them
 def list_online_contacts(verified_contacts):
-    online_contacts = process_contact_results(
+    online_contacts = collect_online_contacts(
         verified_contacts
     )
 
@@ -85,12 +85,16 @@ def process_contact_results(verified_contacts):
 def handle_discovery_results(verified_contacts):
     list_online_contacts(verified_contacts)
 
-def retrieve_online_contacts(session):
+def retrieve_online_contacts(session, peer_hosts=()):
+    if not session.authenticated:
+        return []
+
     verified_contacts = []
 
-    contact = verify_online_contact(session)
+    for host in peer_hosts:
+        contact = verify_online_contact(session, host)
 
-    if contact is not None:
-        verified_contacts.append(contact)
+        if contact is not None:
+            verified_contacts.append(contact)
 
     return verified_contacts

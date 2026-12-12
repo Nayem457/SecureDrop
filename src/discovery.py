@@ -6,6 +6,10 @@ import psutil
 import threading
 import ipaddress
 
+TRUSTED_NETWORK = ipaddress.IPv4Network(
+    "192.168.0.0/24"
+)
+
 DISCOVERY_PORT = 5051 #
 DISCOVERY_MESSAGE = b"SECUREDROP_DISCOVERY" # message to broadcast for discovery
 
@@ -69,6 +73,11 @@ def discover_peers(timeout=3):
                 message, address = client.recvfrom(1024) #receive message from any address
 
                 if message == b"SECUREDROP_ONLINE":
+                    peer_ip = ipaddress.IPv4Address(address[0])
+
+                    if peer_ip not in TRUSTED_NETWORK:
+                        continue
+
                     if address[0] not in local_ips:  #prevent adding self to the list of peers
                         peers.add(address[0])
 
@@ -96,6 +105,9 @@ def get_broadcast_addresses():
                 continue
 
             if connection.ptp:
+                continue
+
+            if ipaddress.IPv4Address(connection.address) not in TRUSTED_NETWORK:
                 continue
 
             if connection.broadcast:

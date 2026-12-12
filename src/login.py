@@ -22,8 +22,11 @@ from src.network import (
 
 from src.discovery import (
     start_discovery_listener,
-    stop_discovery_listener
+    stop_discovery_listener,
+    discover_peers
 )
+
+
 
 def login_user():
     email = input("Enter your email: ").strip().lower()
@@ -123,8 +126,13 @@ def start_shell(session):
             
             elif command == "list":
                 print("Checking for online contacts...")
-                
-                verified_contacts = retrieve_online_contacts(session)
+
+                discovered_peers = discover_peers()
+
+                verified_contacts = retrieve_online_contacts(
+                    session,
+                    discovered_peers
+                )
                 list_online_contacts(verified_contacts)
                 
             elif command == "whoami":
