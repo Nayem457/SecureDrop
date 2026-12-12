@@ -84,3 +84,13 @@ def process_contact_results(verified_contacts):
 
 def handle_discovery_results(verified_contacts):
     list_online_contacts(verified_contacts)
+
+def retrieve_online_contacts(session):
+    verified_contacts = []
+
+    contact = verify_online_contact(session)
+
+    if contact is not None:
+        verified_contacts.append(contact)
+
+    return verified_contacts

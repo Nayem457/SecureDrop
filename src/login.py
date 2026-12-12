@@ -5,7 +5,10 @@ from getpass import getpass #to hide password input
 from Crypto.Protocol.KDF import scrypt
 from src.session import create_session, close_session
 from src.contacts import add_contact
-from src.online_contacts import list_online_contacts
+from src.online_contacts import (
+    list_online_contacts,
+    retrieve_online_contacts
+)
 
 from src.authentication import (
     create_server_context,
@@ -120,7 +123,9 @@ def start_shell(session):
             
             elif command == "list":
                 print("Checking for online contacts...")
-                list_online_contacts([])
+                
+                verified_contacts = retrieve_online_contacts(session)
+                list_online_contacts(verified_contacts)
                 
             elif command == "whoami":
                 print("Logged in as:", session.email)
