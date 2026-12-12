@@ -65,3 +65,22 @@ def verify_online_contact(session):
         return None
 
     return None
+
+# function to list online contacts by processing verified contacts and displaying them
+def list_online_contacts(verified_contacts):
+    online_contacts = process_contact_results(
+        verified_contacts
+    )
+
+    display_online_contacts(online_contacts)
+
+# function to process contact results and return online contacts
+def process_contact_results(verified_contacts):
+    online_contacts = collect_online_contacts(
+        verified_contacts
+    )
+
+    return online_contacts
+
+def handle_discovery_results(verified_contacts):
+    list_online_contacts(verified_contacts)

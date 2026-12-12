@@ -1,9 +1,10 @@
 # Need to allow the SecureDrop to discover others clients on the same network. This can be done by broadcasting a message to the local network and listening for responses from other clients. And We gonna be use UDP for broadcasting and listening for responses.
-# Allows all iPv4 network interfaces rather than only your own computers 
+# Allows all iPv4 network interfaces rather than only your own computers
 import socket
 import time
 import psutil
 import threading
+import ipaddress
 
 DISCOVERY_PORT = 5051 #
 DISCOVERY_MESSAGE = b"SECUREDROP_DISCOVERY" # message to broadcast for discovery
@@ -11,7 +12,7 @@ DISCOVERY_MESSAGE = b"SECUREDROP_DISCOVERY" # message to broadcast for discovery
 #listen for discovery messages from other clients on the network
 def listen_for_discovery(stop_event, ready_event):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as server: #this is a UDP socket
-        try: 
+        try:
             server.bind(("0.0.0.0", DISCOVERY_PORT)) # set the socket to listen on all interfaces and the discovery port
             server.settimeout(1) #set a timeout for the socket to allow checking for stop_event
             ready_event.set() #set the ready_event to indicate that the listener is ready
@@ -27,9 +28,9 @@ def listen_for_discovery(stop_event, ready_event):
 
                 if message == DISCOVERY_MESSAGE:
                     server.sendto(
-                        b"SECUREDROP_ONLINE", 
+                        b"SECUREDROP_ONLINE",
                         address)
-                    
+
             except socket.timeout:
                 continue
 
@@ -64,28 +65,57 @@ def discover_peers(timeout=3):
 
             client.settimeout(remaining) #set the timeout for receiving responses
 
-            try: 
+            try:
                 message, address = client.recvfrom(1024) #receive message from any address
 
                 if message == b"SECUREDROP_ONLINE":
                     if address[0] not in local_ips:  #prevent adding self to the list of peers
                         peers.add(address[0])
-            
+
             except socket.timeout:
                 break
-    
+
     return list(peers)
 
 def get_broadcast_addresses():
     addresses = set() #set to store unique broadcast addresses
+    interface_stats = psutil.net_if_stats() #get network interface stats
 
     for interface, addrs in psutil.net_if_addrs().items(): #get network interfaces and their addresses
+
+        #skip interfaces that are down or not running
+        if interface in interface_stats:
+            if not interface_stats[interface].isup:
+                continue
+
         for connection in addrs:
-            if connection.family == socket.AF_INET:
-                if connection.broadcast:
-                    addresses.add(connection.broadcast) #stores addresses without duplicates
-    
+            if  connection.family != socket.AF_INET:
+                continue
+
+            if ipaddress.IPv4Address(connection.address).is_loopback:
+                continue
+
+            if connection.ptp:
+                continue
+
+            if connection.broadcast:
+                addresses.add(connection.broadcast)
+
+            elif connection.netmask:
+                try:
+                    network = ipaddress.IPv4Network(
+                        f"{connection.address}/{connection.netmask}",
+                        strict=False
+                    )
+                    if network.prefixlen < 31:
+                        addresses.add(str(network.broadcast_address))
+
+                except ValueError:
+                    continue
+
     return list(addresses)
+
+
 
 def get_local_ip_addresses():
     addresses = set() #set to store unique local IP addresses
@@ -94,7 +124,7 @@ def get_local_ip_addresses():
         for connection in addrs:
             if connection.family == socket.AF_INET:
                 addresses.add(connection.address) #stores addresses without duplicates
-    
+
     return addresses
 #broadcasts a discovery message to the local network and listens for responses from other clients
 def start_discovery_listener():
