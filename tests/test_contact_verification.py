@@ -6,7 +6,7 @@ from src.session import close_session
 def main():
     session = login_user()
 
-    if session is None:
+    if not session:
         return
 
     try:

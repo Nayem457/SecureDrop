@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import hashlib
 
+from src.file_utils import atomic_write_json
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM  #
 
 CONTACTS_DIR = Path("contacts_data")  # directory where the encrypted contacts will be stored
@@ -20,7 +21,7 @@ def get_contacts_path(email):
     return CONTACTS_DIR / f"{user_id}.json" 
 
 def save_encrypted_contacts(email, contacts, key):
-    CONTACTS_DIR.mkdir(parents=True, exist_ok=True)  # create the contacts directory if it doesn't exist
+    CONTACTS_DIR.mkdir(mode=0o700,parents=True,exist_ok=True)
 
     path = get_contacts_path(email)  #get the path to the contacts file for this user
 
@@ -42,8 +43,7 @@ def save_encrypted_contacts(email, contacts, key):
         "ciphertext": ciphertext.hex()
     }
 
-    with path.open("w") as file:
-        json.dump(data, file, indent=4)
+    atomic_write_json(path, data)
 
 # decrypt the contacts list using AES-256-GCM with the provided key and nonce
 def load_encrypted_contacts(email, key):

@@ -101,48 +101,6 @@ def discover_peers(network_config, timeout=3):
 
     return list(peers)
 
-def get_broadcast_addresses(trusted_network):
-    addresses = set() #set to store unique broadcast addresses
-    interface_stats = psutil.net_if_stats() #get network interface stats
-
-    for interface, addrs in psutil.net_if_addrs().items(): #get network interfaces and their addresses
-
-        #skip interfaces that are down or not running
-        if interface in interface_stats:
-            if not interface_stats[interface].isup:
-                continue
-
-        for connection in addrs:
-            if  connection.family != socket.AF_INET:
-                continue
-
-            if ipaddress.IPv4Address(connection.address).is_loopback:
-                continue
-
-            if connection.ptp:
-                continue
-
-            if ipaddress.IPv4Address(connection.address) not in trusted_network:
-                continue
-
-            if connection.broadcast:
-                addresses.add(connection.broadcast)
-
-            elif connection.netmask:
-                try:
-                    network = ipaddress.IPv4Network(
-                        f"{connection.address}/{connection.netmask}",
-                        strict=False
-                    )
-                    if network.prefixlen < 31:
-                        addresses.add(str(network.broadcast_address))
-
-                except ValueError:
-                    continue
-
-    return list(addresses)
-
-
 
 def get_local_ip_addresses():
     addresses = set() #set to store unique local IP addresses

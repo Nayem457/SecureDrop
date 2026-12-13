@@ -39,7 +39,7 @@ from src.discovery import (
 
 def login_user():
     email = input("Enter your email: ").strip().lower()
-    password = getpass("Enter your password: ")  #use getpass later
+    password = getpass("Enter your password: ")
 
     with open ("users.json", "r") as file:
         users = json.load(file)

@@ -14,35 +14,6 @@ HOST = "127.0.0.1"
 PORT = 5050
 
 
-def start_server():
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server: #socket.AF_INET for IPv4, socket.SOCK_STREAM for TCP
-        server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1) #set socket options to allow reuse of the address
-        server.bind((HOST, PORT)) #for binding the socket to the host and port
-        server.listen(5)
-
-        print(f"SecureDrop server listening on port {PORT}...")
-
-        connection, address = server.accept()
-
-        with connection:
-            print(f"Client connected: {address}")
-
-            message = connection.recv(4096).decode("utf-8")
-            print(f"Received: {message}")
-
-            connection.sendall(b"SecureDrop connection successful!")
-
-
-def connect_to_peer(host):
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as client:
-        client.settimeout(5)
-        client.connect((host, PORT))
-
-        client.sendall(b"Hello from SecureDrop!")
-
-        response = client.recv(4096).decode("utf-8")
-        print(response)
-
 def start_secure_server(session): # function to start a secure server using TLS encryption and mutual authentication
     context = session.server_context
 

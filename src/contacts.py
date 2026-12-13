@@ -1,4 +1,6 @@
 # add contact 
+import json
+from cryptography.exceptions import InvalidTag
 
 from src.storage import (
     load_encrypted_contacts,
@@ -50,30 +52,40 @@ def add_contact(session):
     except Exception as error:
         print("Unable to add contact:", error)
 
-# check if a peer is in the user's contact list
 def is_contact(session, peer_email):
-    if not session.authenticated:
-        return False
-    
-    peer_email = peer_email.strip().lower()
+    """Check whether a peer is an authorized contact."""
+    return get_contact(session, peer_email) is not None
 
-    contacts = load_encrypted_contacts( # load the current user's encrypted contacts
-        session.email,
-        session.contact_key
-    )
 
-    return peer_email in contacts
-
-# retrieve a saved contact by email
 def get_contact(session, peer_email):
+    """Retrieve a contact without trusting corrupted data."""
     if not session.authenticated:
         return None
-    
+
     peer_email = peer_email.strip().lower()
 
-    contacts = load_encrypted_contacts( # load the current user's encrypted contacts
-        session.email,
-        session.contact_key
-    )
+    try:
+        contacts = load_encrypted_contacts(
+            session.email,
+            session.contact_key
+        )
 
-    return contacts.get(peer_email) #returns the saved contact's name and email
+        if not isinstance(contacts, dict):
+            raise ValueError("Invalid contact database.")
+
+        contact = contacts.get(peer_email)
+
+        if not isinstance(contact, dict):
+            return None
+
+        if contact.get("email") != peer_email:
+            return None
+
+        if not isinstance(contact.get("name"), str):
+            return None
+
+        return contact
+
+    except (InvalidTag, OSError, ValueError, KeyError, TypeError):
+        print("Unable to verify encrypted contacts.")
+        return None
