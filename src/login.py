@@ -5,6 +5,9 @@ from getpass import getpass #to hide password input
 from Crypto.Protocol.KDF import scrypt
 from src.session import create_session, close_session
 from src.contacts import add_contact
+from src.network_config import select_network
+
+
 from src.online_contacts import (
     list_online_contacts,
     retrieve_online_contacts
@@ -106,9 +109,18 @@ def start_shell(session):
 
     try: #handle user input in a loop until they logout or exit
 
-        server_stop, server_thread = start_background_server(session)
+        network_config = select_network()
+        print(f"Local IP: {network_config['host']}")
+        print(f"Local network: {network_config['network']}")
 
-        discovery_stop, discovery_thread = start_discovery_listener()
+        server_stop, server_thread = start_background_server(
+            session,
+            network_config["host"]
+        )
+
+        discovery_stop, discovery_thread = start_discovery_listener(
+            network_config
+        )
         while session.authenticated:
             command = input(("secure_drop> ")).strip().lower()
 
@@ -127,7 +139,7 @@ def start_shell(session):
             elif command == "list":
                 print("Checking for online contacts...")
 
-                discovered_peers = discover_peers()
+                discovered_peers = discover_peers(network_config)
 
                 verified_contacts = retrieve_online_contacts(
                     session,

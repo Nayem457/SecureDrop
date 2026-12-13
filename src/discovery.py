@@ -5,16 +5,18 @@ import time
 import psutil
 import threading
 import ipaddress
-
-TRUSTED_NETWORK = ipaddress.IPv4Network(
-    "192.168.0.0/24"
-)
+import os
 
 DISCOVERY_PORT = 5051 #
 DISCOVERY_MESSAGE = b"SECUREDROP_DISCOVERY" # message to broadcast for discovery
 
 #listen for discovery messages from other clients on the network
-def listen_for_discovery(stop_event, ready_event):
+def listen_for_discovery(stop_event, ready_event, network_config):
+    trusted_network = ipaddress.IPv4Network(
+        network_config["network"]
+    )
+
+
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as server: #this is a UDP socket
         try:
             server.bind(("0.0.0.0", DISCOVERY_PORT)) # set the socket to listen on all interfaces and the discovery port
@@ -28,7 +30,11 @@ def listen_for_discovery(stop_event, ready_event):
 
         while not stop_event.is_set():
             try:
-                message, address = server.recvfrom(4096) #receive message from any address
+                message, address = server.recvfrom(4096)
+                peer_ip = ipaddress.IPv4Address(address[0])
+
+                if peer_ip not in trusted_network:
+                    continue
 
                 if message == DISCOVERY_MESSAGE:
                     server.sendto(
@@ -41,16 +47,25 @@ def listen_for_discovery(stop_event, ready_event):
 
 # sends a discovery message to the local network and waits for responses from other clients
 
-def discover_peers(timeout=3):
+def discover_peers(network_config, timeout=3):
+    trusted_network = ipaddress.IPv4Network(
+        network_config["network"]
+    )
+
+
     peers = set() #set to store unique peers
 
     local_ips = get_local_ip_addresses() #get local IP addresses to avoid adding self to the list of peers
 
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client: #
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client:
         client.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1) #allow broadcasting
 
+        client.bind((network_config["host"], 0))
+
         #send discovery message to the local network
-        for broadcast_address in get_broadcast_addresses():
+        for broadcast_address in [
+            str(trusted_network.broadcast_address)
+        ]:
             try:
                 client.sendto(
                     DISCOVERY_MESSAGE,
@@ -75,7 +90,7 @@ def discover_peers(timeout=3):
                 if message == b"SECUREDROP_ONLINE":
                     peer_ip = ipaddress.IPv4Address(address[0])
 
-                    if peer_ip not in TRUSTED_NETWORK:
+                    if peer_ip not in trusted_network:
                         continue
 
                     if address[0] not in local_ips:  #prevent adding self to the list of peers
@@ -86,7 +101,7 @@ def discover_peers(timeout=3):
 
     return list(peers)
 
-def get_broadcast_addresses():
+def get_broadcast_addresses(trusted_network):
     addresses = set() #set to store unique broadcast addresses
     interface_stats = psutil.net_if_stats() #get network interface stats
 
@@ -107,7 +122,7 @@ def get_broadcast_addresses():
             if connection.ptp:
                 continue
 
-            if ipaddress.IPv4Address(connection.address) not in TRUSTED_NETWORK:
+            if ipaddress.IPv4Address(connection.address) not in trusted_network:
                 continue
 
             if connection.broadcast:
@@ -139,13 +154,13 @@ def get_local_ip_addresses():
 
     return addresses
 #broadcasts a discovery message to the local network and listens for responses from other clients
-def start_discovery_listener():
+def start_discovery_listener(network_config):
     stop_event = threading.Event()
     ready_event = threading.Event()
 
     discovery_thread = threading.Thread(
         target=listen_for_discovery,
-        args=(stop_event, ready_event),
+        args=(stop_event, ready_event, network_config),
         daemon=True
     )
 

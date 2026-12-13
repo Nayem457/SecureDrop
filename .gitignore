@@ -243,4 +243,4 @@ identities/
 ca/ca_key.pem
 
 # Encrypted local contact data
-contacts_data/
+contacts_data/.DS_Store

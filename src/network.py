@@ -6,10 +6,10 @@ import socket
 import ssl
 from src.contacts import is_contact
 
+
 from src.authentication import get_peer_email
 
 HOST = "127.0.0.1"
-LAN_HOST = "0.0.0.0" #allows server to accept connections from any IP address on the local network
 PORT = 5050
 
 
@@ -129,7 +129,7 @@ def connect_to_secure_peer(host, session):
 
 
 # this fuction runs a background server that listens for incoming connections and handles them securely using TLS encryption and mutual authentication
-def run_background_server(session, stop_event, ready_event):
+def run_background_server(session, stop_event, ready_event, host):
     context = session.server_context
 
     if not session.authenticated or context is None:
@@ -143,7 +143,7 @@ def run_background_server(session, stop_event, ready_event):
         )
 
         try:
-            server.bind((HOST, PORT)) #bind the server to the specified host and port
+            server.bind((host, PORT)) #bind the server to the specified host and port
             server.listen(5) #listen for incoming connections with a backlog of 5
             server.settimeout(1) 
             ready_event.set() # set the ready_event to signal that the server is ready to accept connections
@@ -196,7 +196,7 @@ def handle_secure_connection(connection, session, context):
             secure_connection.sendall(b"ONLINE\n")
 
 # this function starts a background server in a separate thread, allowing it to run concurrently with the main program
-def start_background_server(session):
+def start_background_server(session, host):
     if not session.authenticated or session.server_context is None:
         raise RuntimeError("Invalid server session.")
     
@@ -206,7 +206,7 @@ def start_background_server(session):
 
     server_thread = threading.Thread( # creates a new thread to run the background server
         target=run_background_server,
-        args=(session, stop_event, ready_event),
+        args=(session, stop_event, ready_event, host),
         daemon=True
     )
 
