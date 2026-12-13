@@ -3,6 +3,7 @@ import ssl
 
 from src.authentication import get_peer_email
 from src.contacts import get_contact
+from src.file_transfer import send_file, validate_file
 
 # function to display online contacts
 def display_online_contacts(contacts):
@@ -26,7 +27,7 @@ def collect_online_contacts(verified_contacts):
             email = contact["email"].strip().lower()
             online_contacts[email] = contact
 
-        
+
 
     return online_contacts
 # function to verify if a contact is online and authorized
@@ -98,3 +99,71 @@ def retrieve_online_contacts(session, peer_hosts=()):
             verified_contacts.append(contact)
 
     return verified_contacts
+# function to send a file to a contact ensuring the recipient is online and authorized
+def send_file_to_contact(session, email, file_path, peer_hosts):
+    email = email.strip().lower()
+
+    if not session.authenticated:
+        print("You must log in first.")
+        return False
+
+    if session.client_context is None:
+        print("TLS session is unavailable.")
+        return False
+
+    if not get_contact(session, email):
+        print("Recipient is not in your contacts.")
+        return False
+
+    try:
+        path = validate_file(file_path)
+
+    except (OSError, ValueError) as error:
+        print(f"Invalid file: {error}")
+        return False
+
+    for host in peer_hosts:
+        try:
+            with socket.create_connection(
+                (host, 5050),
+                timeout=5
+            ) as client:
+
+                with session.client_context.wrap_socket(
+                    client,
+                    server_hostname=host
+                ) as connection:
+
+                    peer_email = get_peer_email(
+                        connection
+                    )
+
+                    if peer_email != email:
+                        continue
+
+                    with connection.makefile("rb") as reader:
+                        authorization = reader.readline(64)
+
+                        if authorization != b"AUTHORIZED\n":
+                            print(
+                                "Recipient has not "
+                                "authorized this contact."
+                            )
+                            return False
+
+                        print(
+                            f"Requesting transfer to {email}..."
+                        )
+
+                        return send_file(
+                            connection,
+                            reader,
+                            path
+                        )
+
+        except (OSError, ValueError) as error:
+            print(f"Connection failed: {error}")
+            continue
+
+    print("Recipient is not available.")
+    return False

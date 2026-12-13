@@ -1,10 +1,11 @@
-# localhost on socket server and client for SecureDrop 
+# localhost on socket server and client for SecureDrop
 
 import threading
 import time
 import socket
 import ssl
 from src.contacts import is_contact
+from src.file_transfer import receive_file
 
 
 from src.authentication import get_peer_email
@@ -13,8 +14,8 @@ HOST = "127.0.0.1"
 PORT = 5050
 
 
-def start_server(): 
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server: #socket.AF_INET for IPv4, socket.SOCK_STREAM for TCP 
+def start_server():
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server: #socket.AF_INET for IPv4, socket.SOCK_STREAM for TCP
         server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1) #set socket options to allow reuse of the address
         server.bind((HOST, PORT)) #for binding the socket to the host and port
         server.listen(5)
@@ -39,7 +40,7 @@ def connect_to_peer(host):
 
         client.sendall(b"Hello from SecureDrop!")
 
-        response = client.recv(4096).decode("utf-8") 
+        response = client.recv(4096).decode("utf-8")
         print(response)
 
 def start_secure_server(session): # function to start a secure server using TLS encryption and mutual authentication
@@ -76,7 +77,7 @@ def start_secure_server(session): # function to start a secure server using TLS 
                     print("Connection rejected: Unknown contact.")
                     secure_connection.sendall(b"DENIED\n")
                     return
-                
+
                 print("Contact authorized. Connection accepted.")
                 secure_connection.sendall(b"AUTHORIZED\n") # send an authorization message to the client
 
@@ -100,9 +101,9 @@ def connect_to_secure_peer(host, session):
         client.connect((host, PORT)) #Establishes a TCP connection
 
         with context.wrap_socket( # wraps the TCP connection with TLS encryption
-            client, server_hostname=host # 
+            client, server_hostname=host #
         ) as secure_connection:
-            
+
             print("TLS connection established!")
             print("TLS version:", secure_connection.version())
             print("Cipher:", secure_connection.cipher())
@@ -116,11 +117,11 @@ def connect_to_secure_peer(host, session):
 
             with secure_connection.makefile("rb") as reader:
                 authorization = reader.readline(32)
-            
+
             if authorization != b"AUTHORIZED\n":
                 print("Connection rejected by peer.")
                 return
-            
+
             print("Mutual contact verified!")
 
             secure_connection.sendall(b"Hello from SecureDrop!") #sends an encrypted test message through TLS
@@ -145,7 +146,7 @@ def run_background_server(session, stop_event, ready_event, host):
         try:
             server.bind((host, PORT)) #bind the server to the specified host and port
             server.listen(5) #listen for incoming connections with a backlog of 5
-            server.settimeout(1) 
+            server.settimeout(1)
             ready_event.set() # set the ready_event to signal that the server is ready to accept connections
         except OSError as error:
             print(f"\nUnable to start TCP server: {error}")
@@ -173,33 +174,46 @@ def run_background_server(session, stop_event, ready_event, host):
 
 # this function handles a secure connection from a peer, verifies the peer's identity, and processes messages securely
 def handle_secure_connection(connection, session, context):
+
     if not session.authenticated:
         return
 
-    with context.wrap_socket( #Establishes encrypted TLS communication
+    with context.wrap_socket(
         connection,
         server_side=True
     ) as secure_connection:
 
         peer_email = get_peer_email(secure_connection)
 
-        if not is_contact(session, peer_email): #Checks whether the peer is an authorized contact
+        if not is_contact(session, peer_email):
             secure_connection.sendall(b"DENIED\n")
             return
 
         secure_connection.sendall(b"AUTHORIZED\n")
 
-        with secure_connection.makefile("rb") as reader: # creates a file like object for reading from the secure connection
+        with secure_connection.makefile("rb") as reader:
+
             message = reader.readline(64)
 
-        if message == b"LIST_REQUEST\n": #Requests online status
-            secure_connection.sendall(b"ONLINE\n")
+            if message == b"LIST_REQUEST\n":
+                secure_connection.sendall(b"ONLINE\n")
+
+            elif message == b"FILE_REQUEST\n":
+                receive_file(
+                    secure_connection,
+                    reader,
+                    session,
+                    peer_email
+                )
+
+            else:
+                secure_connection.sendall(b"INVALID\n")
 
 # this function starts a background server in a separate thread, allowing it to run concurrently with the main program
 def start_background_server(session, host):
     if not session.authenticated or session.server_context is None:
         raise RuntimeError("Invalid server session.")
-    
+
     stop_event = threading.Event()
     ready_event = threading.Event()
 
