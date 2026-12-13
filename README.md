@@ -1,4 +1,5 @@
-# SecureDrop
+SecureDrop
+Binyam Menkr, Nathan Damtew, Delvin Quansah
 
 SecureDrop is a Python-based command-line application for
 securely sharing files between trusted contacts over a
@@ -39,7 +40,14 @@ to Computer Security at UMass Lowell.
 Linux is the target platform. The application has also
 been successfully tested between two macOS computers.
 
-## Installation
+Requirements
+
+* Python 3.9+
+* PyCryptodome
+* cryptography
+* psutil
+
+Installation
 
 Clone the repository:
 
@@ -397,7 +405,9 @@ All five milestones have been implemented.
 
 ## Course Information
 
-- University: University of Massachusetts Lowell
-- Course: COMP 2300 — Introduction to Computer Security
-- Project: Secure File Transfer
-- Programming Language: Python
+Milestone	Status
+1 — User Registration	Completed
+2 — User Login	Completed
+3 — Adding Contacts	Completed
+4 — Listing Contacts	In Progress
+5 — Secure File Transfer	Not Started
