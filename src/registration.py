@@ -58,7 +58,7 @@ def register_user():
         valid, error = validate_password(password)
         if not valid:
             print(error)
-            return
+            return False
 
         # generate encrypted private key and CA signed certificate
         identity_dir = save_user_identity(email, password)
