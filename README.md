@@ -409,5 +409,5 @@ Milestone	Status
 1 — User Registration	Completed
 2 — User Login	Completed
 3 — Adding Contacts	Completed
-4 — Listing Contacts	In Progress
-5 — Secure File Transfer	Not Started
+4 — Listing Contacts	Completed
+5 — Secure File Transfer	Completed
