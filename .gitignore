@@ -243,4 +243,13 @@ identities/
 ca/ca_key.pem
 
 # Encrypted local contact data
+contacts_data/.DS_Store
+
+# Local and sensitive files
+.DS_Store
 contacts_data/
+users.json
+identities/
+*.pem
+.venv/
+__pycache__/

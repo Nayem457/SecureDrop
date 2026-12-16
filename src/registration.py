@@ -6,6 +6,25 @@ from getpass import getpass
 from src.crypto_utils import User
 from src.certificates import save_user_identity
 
+# this function validates the password based on the following criteria
+def validate_password(password):
+    if len(password) < 12:
+        return False, "Password must be at least 12 characters long."
+
+    if not any(char.isupper() for char in password):
+        return False, "Password must contain an uppercase letter."
+
+    if not any(char.islower() for char in password):
+        return False, "Password must contain a lowercase letter."
+
+    if not any(char.isdigit() for char in password):
+        return False, "Password must contain a number."
+
+    if not any(not char.isalnum() and not char.isspace()
+               for char in password):
+        return False, "Password must contain a special character."
+
+    return True, ""
 
 def register_user():
     name = input("Enter your full name: ").strip()
@@ -36,7 +55,12 @@ def register_user():
                 print("Email already registered!")
                 return False
 
-        # generate encrypted private key and CA-signed certificate
+        valid, error = validate_password(password)
+        if not valid:
+            print(error)
+            return False
+
+        # generate encrypted private key and CA signed certificate
         identity_dir = save_user_identity(email, password)
 
         try:

@@ -3,6 +3,7 @@ import os
 
 from Crypto.Protocol.KDF import scrypt
 from Crypto.Random import get_random_bytes
+from src.file_utils import atomic_write_json
 
 
 class User:
@@ -49,8 +50,7 @@ class User:
 
         users.append(new_user)
 
-        with open(filename, "w", encoding="utf-8") as file:
-            json.dump(users, file, indent=4)
+        atomic_write_json(filename, users)
 
         print("User registered successfully!")
         return True
